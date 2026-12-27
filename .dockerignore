@@ -1,0 +1,24 @@
+# Git / IDE / OS
+.git
+.gitignore
+.DS_Store
+.idea/
+.vscode/
+
+# 密钥与本地环境文件（绝不进入构建上下文）
+.env
+**/.env
+**/.env.*
+
+# Agent 运行数据（会话日志、凭证、工作区）
+**/data/
+**/workspace/
+
+# 本地预下载二进制（镜像构建时自行下载）
+agents/jcode/bin/
+
+# 文档、依赖缓存与日志
+*.md
+docs/
+node_modules/
+*.log

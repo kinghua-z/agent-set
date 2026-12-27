@@ -1,0 +1,16 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "oneapi/{env:OPENCODE_MODEL}",
+  "providers": {
+    "oneapi": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "{env:OPENAI_BASE_URL}",
+        "apiKey": "{env:OPENAI_API_KEY}"
+      },
+      "models": {
+        "{env:OPENCODE_MODEL}": {}
+      }
+    }
+  }
+}

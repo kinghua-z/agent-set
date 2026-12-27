@@ -1,0 +1,25 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Agent runtime data
+**/data/
+**/workspace/
+
+# Agent-local pre-downloaded binaries (built/downloaded at image build time)
+agents/jcode/bin/
+
+# Dependencies / logs / local databases
+node_modules/
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/

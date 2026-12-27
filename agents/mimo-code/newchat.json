@@ -1,0 +1,15 @@
+{
+  "name": "MiMo Code",
+  "platform": "mimo-code",
+  "adapter": "mimo-code",
+  "runtime": {
+    "max_concurrent_groups": 1,
+    "context_replay": 20,
+    "compress_threshold": 100000,
+    "new_messages_limit": 50,
+    "reply_mode": "agent"
+  },
+  "executor": {
+    "timeout_ms": 480000
+  }
+}

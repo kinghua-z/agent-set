@@ -1,0 +1,421 @@
+# LLM 默认配置（根 .env 的 LLM_*）白名单注入；agent 可用 <AGENT>_* 覆盖
+x-llm-defaults: &llm-defaults
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  LLM_ANTHROPIC_API_KEY: ${LLM_ANTHROPIC_API_KEY:-}
+  LLM_ANTHROPIC_BASE_URL: ${LLM_ANTHROPIC_BASE_URL:-}
+  LLM_ANTHROPIC_MODEL: ${LLM_ANTHROPIC_MODEL:-}
+
+# Linux 上 Docker 默认不解析 host.docker.internal：统一映射到宿主机网关
+x-extra-hosts: &extra-hosts
+  - "host.docker.internal:host-gateway"
+
+services:
+  dsh:
+    image: ghcr.io/smanx/deepseek-harness:0.2.0-rc.2
+    container_name: dsh
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    user: root
+    ports:
+      - "127.0.0.1:3080:3080"
+    env_file:
+      - ./agents/dsh/.env
+    environment:
+      <<: *llm-defaults
+      DSH_PERMISSION_MODE: danger-full-access
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${DSH_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/dsh/data:/root/.dsh
+      - ./agents/dsh/workspace:/workspace
+      - newchat_data_dsh:/data/newchat
+      - ./agents/dsh/newchat.json:/newchat-config.json:ro
+
+  openclaw:
+    image: ghcr.io/openclaw/openclaw:2026.12.18
+    container_name: openclaw
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    user: root
+    ports:
+      - "127.0.0.1:3500:3000"
+    env_file:
+      - ./agents/openclaw/.env
+    environment:
+      <<: *llm-defaults
+      HOME: /home/node
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${OPENCLAW_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/openclaw/data:/home/node/.openclaw
+      - ./agents/openclaw/workspace:/root/workspace
+      - newchat_data_openclaw:/data/newchat
+      - ./agents/openclaw/newchat.json:/newchat-config.json:ro
+
+  codex:
+    build:
+      context: .
+      dockerfile: agents/codex/Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-deb.debian.org}
+    image: agent-set/codex:latest
+    container_name: codex
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/codex/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${CODEX_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/codex/data:/root/.codex
+      - ./agents/codex/config:/opt/agent-set/codex/config:ro
+      - ./agents/codex/workspace:/workspace
+      - newchat_data_codex:/data/newchat
+      - ./agents/codex/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  claude-code:
+    build:
+      context: .
+      dockerfile: agents/claude-code/Dockerfile
+    image: agent-set/claude-code:latest
+    container_name: claude-code
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/claude-code/.env
+    environment:
+      <<: *llm-defaults
+      IS_SANDBOX: 1
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${CLAUDE_CODE_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/claude-code/data:/root/.claude
+      - ./agents/claude-code/config:/opt/agent-set/claude-code/config:ro
+      - ./agents/claude-code/workspace:/workspace
+      - newchat_data_claude:/data/newchat
+      - ./agents/claude-code/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  opencode:
+    build:
+      context: .
+      dockerfile: agents/opencode/Dockerfile
+    image: agent-set/opencode:latest
+    container_name: opencode
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/opencode/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${OPENCODE_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/opencode/data:/root/.local/share/opencode
+      - ./agents/opencode/config.json:/opt/agent-set/opencode/config.json:ro
+      - ./agents/opencode/workspace:/workspace
+      - newchat_data_opencode:/data/newchat
+      - ./agents/opencode/newchat.json:/newchat-config.json:ro
+    entrypoint: ["sh", "-c", "mkdir -p /root/.config/opencode && cp -f /opt/agent-set/opencode/config.json /root/.config/opencode/opencode.json && exec /opt/newchat/bin/newchat-entrypoint.sh"]
+
+  hermes:
+    build:
+      context: .
+      dockerfile: agents/hermes/Dockerfile
+    image: agent-set/hermes:latest
+    container_name: hermes
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/hermes/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${HERMES_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/hermes/data:/root/.hermes
+      - ./agents/hermes/config:/opt/agent-set/hermes/config:ro
+      - ./agents/hermes/workspace:/workspace
+      - newchat_data_hermes:/data/newchat
+      - ./agents/hermes/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  qwen-code:
+    build:
+      context: .
+      dockerfile: agents/qwen-code/Dockerfile
+    image: agent-set/qwen-code:latest
+    container_name: qwen-code
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/qwen-code/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${QWEN_CODE_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/qwen-code/data:/root/.qwen
+      - ./agents/qwen-code/workspace:/workspace
+      - newchat_data_qwen_code:/data/newchat
+      - ./agents/qwen-code/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  pi:
+    build:
+      context: .
+      dockerfile: agents/pi/Dockerfile
+    image: agent-set/pi:latest
+    container_name: pi
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/pi/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${PI_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/pi/data:/root/.pi
+      - ./agents/pi/config:/opt/agent-set/pi/config:ro
+      - ./agents/pi/workspace:/workspace
+      - newchat_data_pi:/data/newchat
+      - ./agents/pi/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  goose:
+    build:
+      context: .
+      dockerfile: agents/goose/Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-deb.debian.org}
+    image: agent-set/goose:latest
+    container_name: goose
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/goose/.env
+    environment:
+      <<: *llm-defaults
+      GOOSE_PROVIDER: openai
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${GOOSE_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/goose/data:/root/.config/goose
+      - ./agents/goose/workspace:/workspace
+      - newchat_data_goose:/data/newchat
+      - ./agents/goose/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  jcode:
+    build:
+      context: .
+      dockerfile: agents/jcode/Dockerfile
+    image: agent-set/jcode:latest
+    container_name: jcode
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/jcode/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${JCODE_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/jcode/data:/root/.jcode
+      - ./agents/jcode/workspace:/workspace
+      - newchat_data_jcode:/data/newchat
+      - ./agents/jcode/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  crush:
+    build:
+      context: .
+      dockerfile: agents/crush/Dockerfile
+    image: agent-set/crush:latest
+    container_name: crush
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/crush/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${CRUSH_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/crush/data:/root/.config/crush
+      - ./agents/crush/config:/opt/agent-set/crush/config:ro
+      - ./agents/crush/workspace:/workspace
+      - newchat_data_crush:/data/newchat
+      - ./agents/crush/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  reasonix:
+    build:
+      context: .
+      dockerfile: agents/reasonix/Dockerfile
+    image: agent-set/reasonix:latest
+    container_name: reasonix
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/reasonix/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${REASONIX_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/reasonix/data:/root/.reasonix
+      - ./agents/reasonix/config:/opt/agent-set/reasonix/config:ro
+      - ./agents/reasonix/workspace:/workspace
+      - newchat_data_reasonix:/data/newchat
+      - ./agents/reasonix/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+  mimo-code:
+    build:
+      context: .
+      dockerfile: agents/mimo-code/Dockerfile
+    image: agent-set/mimo-code:latest
+    container_name: mimo-code
+    restart: unless-stopped
+    privileged: true
+    extra_hosts: *extra-hosts
+    env_file:
+      - ./agents/mimo-code/.env
+    environment:
+      <<: *llm-defaults
+      NEWCHAT_BASE_URL: ${NEWCHAT_BASE_URL}
+      NEWCHAT_PERSONAL_LINK: ${MIMO_CODE_PERSONAL_LINK:-${NEWCHAT_PERSONAL_LINK:-}}
+    healthcheck:
+      test: ["CMD", "node", "/opt/newchat/bin/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - ./newchat-sdk:/opt/newchat:ro
+      - ./agents/mimo-code/data:/root/.local/share/mimocode
+      - ./agents/mimo-code/config:/opt/agent-set/mimo-code/config:ro
+      - ./agents/mimo-code/workspace:/workspace
+      - newchat_data_mimo_code:/data/newchat
+      - ./agents/mimo-code/newchat.json:/newchat-config.json:ro
+    entrypoint: ["/opt/newchat/bin/newchat-entrypoint.sh"]
+
+volumes:
+  newchat_data_dsh:
+  newchat_data_openclaw:
+  newchat_data_codex:
+  newchat_data_claude:
+  newchat_data_opencode:
+  newchat_data_hermes:
+  newchat_data_qwen_code:
+  newchat_data_pi:
+  newchat_data_goose:
+  newchat_data_jcode:
+  newchat_data_crush:
+  newchat_data_reasonix:
+  newchat_data_mimo_code:
